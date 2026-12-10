@@ -187,8 +187,14 @@ dist: arm
 # through `touch -t` (which reads its argument as local time). Without this the archive
 # changes on every build and the SHA-256 published beside a release means nothing.
 	@TZ=UTC touch -t 202001010000 $(DISTDIR) $(DISTDIR)/*
-	$(TARENV) tar -cf - $(TAROWN) -C build/dist $(DISTNAME) \
+# Feed tar a sorted list instead of letting it walk the directory. readdir order is
+# filesystem luck: two runs of this workflow on the same commit produced archives whose
+# members were byte-identical but ordered differently, so the tarball hash moved while its
+# contents did not. Every path is already in the list, hence --no-recursion.
+	@cd build/dist && LC_ALL=C find $(DISTNAME) | LC_ALL=C sort > .members
+	$(TARENV) tar -cf - $(TAROWN) --no-recursion -C build/dist -T build/dist/.members \
 		| gzip -n > build/dist/$(DISTNAME).tar.gz
+	@rm -f build/dist/.members
 	# Two checksums on purpose: the inner SHA256SUMS verifies the files after unpacking,
 	# and this one verifies the download itself, which is the check a user can make
 	# before they run anything.
@@ -198,6 +204,10 @@ dist: arm
 		shasum -a 256 $(DISTNAME).tar.gz > $(DISTNAME).tar.gz.sha256; \
 	fi
 	@echo "dist: build/dist/$(DISTNAME).tar.gz"
+# The regression test for the sort above: if member order stops being sorted, this fails
+# here rather than shipping a hash nobody can reproduce.
+	@tar -tzf build/dist/$(DISTNAME).tar.gz | LC_ALL=C sort -c \
+		|| { echo "dist: archive member order is not deterministic" >&2; exit 1; }
 	@tar -tzf build/dist/$(DISTNAME).tar.gz | sed 's/^/dist:   /'
 	@sed 's/^/dist: /' $(DISTDIR)/SHA256SUMS
 	@sed 's/^/dist: /' build/dist/$(DISTNAME).tar.gz.sha256
