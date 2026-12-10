@@ -48,7 +48,7 @@ make arm           # static ARMv7 binary -> build/orbic-eyespy-arm
 make dist          # release tarball -> build/dist/orbic-eyespy-<version>-armv7.tar.gz
 ./scripts/oe_deploy.sh --install   # push + boot hook + reboot + report
 ./scripts/oe_deploy.sh --fb        # capture the bottom half -> PNG with colour counts
-./build/orbic-eyespy --version     # "orbic-eyespy 1.2.1"
+./build/orbic-eyespy --version     # "orbic-eyespy 1.2.2"
 ```
 
 ## Rules
@@ -110,14 +110,14 @@ make dist          # release tarball -> build/dist/orbic-eyespy-<version>-armv7.
 
 ```sh
 # 1. the version is the tag, minus the v
-$EDITOR src/main.cpp            # kVersion = "1.2.1"
-git commit -am "version 1.2.1"
+$EDITOR src/main.cpp            # kVersion = "1.2.2"
+git commit -am "version 1.2.2"
 
 # 2. the gate, locally, before anything is published
 make check && make arm && make demo && git diff --stat docs/img/
 
 # 3. tag and push — release.yml builds, tests, and attaches the tarball
-git tag -a v1.2.1 -m "orbic-eyespy 1.2.1"
+git tag -a v1.2.2 -m "orbic-eyespy 1.2.2"
 git push origin main --follow-tags
 ```
 
@@ -146,7 +146,7 @@ the machine's timezone and puts the author back on the map. Re-tag afterwards �
 object carries its own tagger identity — and purge the old objects:
 
 ```sh
-git tag -d v1.2.1 && git tag -a v1.2.1 -m "orbic-eyespy 1.2.1"
+git tag -d v1.2.2 && git tag -a v1.2.2 -m "orbic-eyespy 1.2.2"
 git reflog expire --expire=now --expire-unreachable=now --all
 git gc --prune=now
 ```

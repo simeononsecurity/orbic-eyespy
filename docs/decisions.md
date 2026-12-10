@@ -544,3 +544,40 @@ screenshot (ADR-0010).
 The cost is that a memory is now *on* the panel: a device that is gone still occupies the
 line where a live one would be. The `GONE` label and the frozen dwell are what keep that
 honest, and `--history 0` is the escape hatch for anyone who prefers the panel that forgot.
+
+## ADR-0013 — The release tarball is packed from a sorted member list
+
+**Status:** accepted (v1.2.2) — measured against two release runs; guarded in `make dist`.
+
+**Context.** ADR-0010 says the release is built by CI from the tagged tree, and the `.sha256`
+published beside the download invites a third party to check it. Two runs of that workflow
+on one commit produced two archives: every member hashed identically — the binary was
+`c5539357…` both times — yet the tarballs were `e39057ca…` and `ce0b0130…`. The members
+had simply arrived in a different order, because `tar` walks a directory in `readdir`
+order, and the order a fresh container's filesystem returns is not a property of the tree.
+Stripping the build account (`--uid 0 --gid 0 --uname root --gname root`), stamping one
+clock on every member and packing with `gzip -n` had all been done, and none of it helped:
+the variance was in member order, which no header sanitising touches.
+
+**Decision.**
+
+1. `make dist` builds the archive from a list — `LC_ALL=C find … | LC_ALL=C sort` — and
+   passes `tar --no-recursion -T`, since every path is already in the list. Member order is
+   then a function of the file names and nothing else.
+2. Every member is stamped `2020-01-01 00:00 UTC` under `TZ=UTC` (`touch -t` reads its
+   argument as local time, so the zone has to be pinned or it leaks into the archive), owned
+   `root:root` in the header, and the gzip stream is written with `-n`.
+3. `make dist` asserts the result: `tar -tzf … | LC_ALL=C sort -c` fails the build if the
+   member order ever stops being sorted.
+
+**Why the assertion and not just the sort.** The first version of the docs paragraph claimed
+byte-identical rebuilds before any second build had been compared; the fix is only worth
+believing because the guard makes the property checkable on every build, not because the
+recipe looks deterministic.
+
+**Consequences.** The archive is order-stable across filesystems and tar flavours — GNU tar
+has `--no-recursion`, and the recipe avoids `-n`, which means `--seek` there but
+`--no-recursion` in BSD tar. Byte-equality across *different compilers* is out of scope and
+still false: the same commit built against macOS's ARM cross-compiler and the runner's
+`g++-arm-linux-gnueabihf` gives different binaries, so the `.tar.gz.sha256` identifies the
+published asset while the inner `SHA256SUMS` verifies what was unpacked.

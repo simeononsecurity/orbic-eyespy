@@ -41,7 +41,7 @@ constexpr int kPanelH = 128;      // uses it when there is no device to ask
 // Release identity, and the only place it is written down: the tag, the tarball in
 // `make dist` and this string all come from here (see the release checklist in
 // AGENTS.md). A binary that cannot say what it is makes a bug report guesswork.
-constexpr const char *kVersion = "1.2.1";
+constexpr const char *kVersion = "1.2.2";
 // Where the deploy script stages a converted boot screen. Absent on a unit that
 // never had one staged, which is why loading it is allowed to fail quietly.
 constexpr const char *kDefaultSplash = "/data/eyespy/splash.raw";

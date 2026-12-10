@@ -16,7 +16,7 @@ while RayHunter keeps the top.
 
 | | |
 | --- | --- |
-| **Version** | `1.2.1` — *dwell and history, with the ring's eviction corrected* |
+| **Version** | `1.2.2` — *dwell and history; the release archive now rebuilds to the same bytes* |
 | **Verified on** | `unit-a` · RC400L · Axon MDM9607 · ARMv7 |
 | **What works** | installs as an rcS hook, comes back by itself after a reboot, active-scans **23–41 APs** per cycle, panel diffed pixel-for-pixel against the demo frame on real glass |
 | **What does not** | Bluetooth and monitor mode — *closed by measurement, not skipped* ([below](#closed-by-measurement)) |
@@ -348,7 +348,7 @@ shell command through the modem's `AT+SYSCMD` channel (needs `pyusb` + `libusb`)
 | 3 | **Cross-compile** for ARMv7 and run it on a unit | ✅ done — static ~500 KB binary, real scans, panel captured |
 | 4 | **Ship it** — versioned artifact, CI, release | ✅ done — v1.0.0, `make dist`, `release.yml` |
 | 5 | **Dwell and history** — a ring of recent detections, so the panel can age one instead of forgetting it | ✅ done — **v1.2.0**: `--history N`, two new demo states; ring eviction corrected in **v1.2.1** |
-| 6 | **Release** — tag, ARMv7 tarball, SHA-256 | ✅ done — `orbic-eyespy-1.2.1-armv7.tar.gz`; the ARM binary's 12 demo frames are byte-identical to the host renderer's |
+| 6 | **Release** — tag, ARMv7 tarball, SHA-256 | ✅ done — `orbic-eyespy-1.2.2-armv7.tar.gz`; the ARM binary's 12 demo frames are byte-identical to the host renderer's |
 | 7 | **BLE** and **monitor mode** | ⛔ closed by measurement — re-open only with a probe that contradicts it |
 
 *Next:* an **episode log** — writing what was detected to `/data/eyespy/episodes.log`, so a
