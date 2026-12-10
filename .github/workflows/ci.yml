@@ -1,0 +1,79 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: test + lint + demos
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      # The tool is stdlib-only, so the only build deps are a host compiler, the ARM
+      # cross compiler (for the artifact users actually flash) and shellcheck, which
+      # `make check` runs over every script.
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            g++-arm-linux-gnueabihf shellcheck python3
+
+      - name: make check (host suite + lint)
+        run: make check
+
+      - name: make arm (static ARMv7 binary)
+        run: make arm
+
+      # The point of a static build is that one artifact runs on every RC400L image.
+      # A dynamically linked binary here would pass `make arm` and then fail on a unit
+      # with a different glibc, so assert the property instead of trusting the flags.
+      - name: Assert the binary is static ARMv7
+        run: |
+          file build/orbic-eyespy-arm
+          file build/orbic-eyespy-arm | grep -q 'ELF 32-bit LSB.*ARM'
+          file build/orbic-eyespy-arm | grep -q 'statically linked'
+
+      # "It compiled" is not "it runs". qemu on the runner executes the actual ARMv7
+      # artifact against a fixture, so a build that is subtly wrong (bad startup code,
+      # missing symbol, wrong libc assumptions) fails here instead of on a unit that
+      # takes a reboot and 15 s to tell you anything.
+      - name: The ARMv7 artifact runs and classifies
+        run: |
+          sudo apt-get install -y --no-install-recommends qemu-user-static
+          QEMU=$(command -v qemu-arm-static || command -v qemu-arm)
+          "$QEMU" ./build/orbic-eyespy-arm --version
+          "$QEMU" ./build/orbic-eyespy-arm --once --no-fb \
+            --replay test/fixtures/iw_scan_flock.txt | tee arm-smoke.txt
+          grep -q 'status  score=6  ALERT' arm-smoke.txt
+
+      # The README images are drawn from the renderer, not screenshots. The gate is the
+      # frame hashes plus the GIF, both byte-stable across platforms; the PNGs are
+      # compressed by the local zlib, so a difference there is reported, not fatal.
+      - name: Demos are reproducible from code
+        run: |
+          make demo
+          if ! git diff --exit-code docs/img/frames.sha256 docs/img/panel-demo.gif; then
+            echo "::error::the renderer's output changed — run 'make demo' and commit docs/img/";
+            exit 1
+          fi
+          if ! git diff --quiet docs/img/; then
+            echo "::warning::PNG bytes differ from the committed ones (zlib build); pixels are unchanged if frames.sha256 is"
+          fi
+
+      - name: Package the release layout
+        run: make dist
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: orbic-eyespy-arm
+          path: |
+            build/orbic-eyespy-arm
+            build/dist/
+          if-no-files-found: error

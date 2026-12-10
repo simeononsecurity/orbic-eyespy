@@ -1,0 +1,76 @@
+# Installing a release on a unit
+
+The tarball from a GitHub release contains everything the RC400L needs, because the
+unit has no compiler: `orbic-eyespy` (static ARMv7 daemon), `eyespy.initd` (the boot
+hook), `splash.raw` (the boot screen) and `SHA256SUMS`.
+
+These are the commands `scripts/oe_deploy.sh --install` runs, written out for the case
+where you have the artifact but not the repository. `rootshell` is the SUID helper
+`orbic-firmware-manager --install-rootshell` puts on the unit; without it nothing here
+works as uid 2000.
+
+```sh
+# 0. verify what you are about to run
+sha256sum -c SHA256SUMS
+
+# 1. the daemon and the boot screen: push to a scratch name, then copy as root
+adb push orbic-eyespy /data/local/tmp/eyespy.stage
+adb push splash.raw   /data/local/tmp/splash.stage
+adb shell "rootshell -c 'mkdir -p /data/eyespy'"
+adb shell "rootshell -c 'cp /data/local/tmp/eyespy.stage /data/eyespy/orbic-eyespy'"
+adb shell "rootshell -c 'chown root:root /data/eyespy/orbic-eyespy'"
+adb shell "rootshell -c 'chmod 755 /data/eyespy/orbic-eyespy'"
+adb shell "rootshell -c 'cp /data/local/tmp/splash.stage /data/eyespy/splash.raw'"
+adb shell "rootshell -c 'chmod 644 /data/eyespy/splash.raw'"
+
+# 2. the boot hook, and the symlink that actually makes rcS run it
+adb push eyespy.initd /data/local/tmp/eyespy.initd
+adb shell "rootshell -c 'cp /data/local/tmp/eyespy.initd /etc/init.d/eyespy'"
+adb shell "rootshell -c 'chown root:root /etc/init.d/eyespy'"
+adb shell "rootshell -c 'chmod 755 /etc/init.d/eyespy'"
+adb shell "rootshell -c 'ln -sf ../init.d/eyespy /etc/rcS.d/S99eyespy'"
+
+# 3. keep ADB across the reboot, then reboot (plain `reboot`; this busybox ignores -f)
+adb shell "rootshell -c 'echo 1 > /usrdata/mode.cfg'"
+adb shell "rootshell -c 'echo 1 > /usrdata/mode'"
+adb shell "rootshell -c 'reboot'"
+```
+
+Why the two-step copy: `adb push` leaves the file owned by uid 2000, and uid 0 cannot
+`chmod` a file it does not own on this image (no `CAP_FOWNER`). Why the symlink: rcS
+only runs `S??*` links, so an `/etc/init.d/eyespy` on its own never executes.
+
+The daemon cannot scan from an ADB shell at all — `rootshell` carries `CapEff 0xc0` and
+`init` carries `0x3fffffffff`, so radio work only happens from rcS. That is the whole
+reason this is installed as a boot hook rather than started by hand (ADR-0007).
+
+## What the tarball does not carry
+
+`make dist` is reproducible: build it twice from the same commit and the archive is
+byte-identical, so the SHA-256 published next to a release is worth checking. Two things
+that normally ride along in a tar header are deliberately absent — the account name of
+whoever ran the build (`--uid 0 --gid 0 --uname root --gname root`) and the build clock
+(every member is stamped `2020-01-01 00:00 UTC`, and `gzip -n` drops the gzip timestamp).
+A tarball built on a laptop therefore says nothing about whose laptop it was.
+
+## Verifying it came up
+
+The first ~15 s of every boot fail to scan while `wlan1` comes up. Wait for a scan
+before believing anything:
+
+```sh
+adb shell '/etc/init.d/eyespy status'                 # -> eyespy: running (pid N)
+adb shell 'grep -E "splash|scan ok" /data/eyespy/eyespy.log'
+adb shell 'grep "aps=" /data/eyespy/eyespy.log | tail -3'
+```
+
+Then look at the glass: the bottom half should be a green CLEAR band with three text
+lines, or the boot screen while the radio is still down.
+
+## Removing it
+
+```sh
+adb shell "rootshell -c '/etc/init.d/eyespy stop'"
+adb shell "rootshell -c 'rm -f /etc/rcS.d/S99eyespy /etc/init.d/eyespy'"
+adb shell "rootshell -c 'rm -rf /data/eyespy'"
+```

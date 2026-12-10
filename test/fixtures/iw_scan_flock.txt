@@ -1,0 +1,45 @@
+# Synthetic `iw dev wlan1 scan` dump used to demonstrate the ALERT path without
+# putting an actual camera on the air.
+#
+# Nothing here came off a radio. The two ordinary APs carry documentation addresses
+# (02:00:5e:00:53:xx, locally administered, RFC 7042 2.1.2) and invented names.
+#
+# The camera record's address is not a capture either, and it is worth being precise
+# about: 00:03:7f:50:00:01 is one of the two constants in eye-spy's published
+# firmware-default table (FLOCK_FW_DEFAULT_MACS in
+# src/detect/generated/es_signatures_generated.h). It ships in this repository's
+# source because it is the fingerprint the engine matches; the fixture mentions it
+# for the same reason a test mentions a function name, not because a unit saw it.
+#
+# That record is the interesting one: a QCA9377 factory-default address scores
+# PTS_FW_DEFAULT_MAC (+6) and pins the panel at ALERT on its own. Its SSID also
+# carries a Flock keyword, which would score +5 on any other address -- the MAC
+# engine outranks it, which is exactly what oe_classify_ap is meant to do. Every
+# other record is an ordinary AP and must stay CLEAR.
+#
+#   ./build/orbic-eyespy --once --no-fb --replay test/fixtures/iw_scan_flock.txt
+
+BSS 02:00:5e:00:53:0a(on wlan1)
+	last seen: 1042.117s [boottime]
+	TSF: 884401234567 usec
+	freq: 2412
+	signal: -71.00 dBm
+	SSID: demo-net-alpha
+	DS Parameter set: channel 1
+
+BSS 00:03:7f:50:00:01(on wlan1)
+	last seen: 1042.121s [boottime]
+	TSF: 884401299999 usec
+	freq: 5180
+	signal: -44.50 dBm
+	SSID: Flock-Cam-Demo
+	RSN:	 * Version: 1
+		 * Group cipher: CCMP
+
+BSS 02:00:5e:00:53:0b(on wlan1)
+	last seen: 1042.130s [boottime]
+	TSF: 884401310000 usec
+	freq: 2437
+	signal: -83.25 dBm
+	SSID: demo-printer-9b
+	DS Parameter set: channel 6

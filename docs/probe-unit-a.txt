@@ -1,0 +1,132 @@
+# probe-capabilities.sh output — unit-a (RC400L, mdm9607, kernel 3.18.48)
+# captured 2026-12-08 from /data/oe_probe.log, run by /etc/rcS.d/S99oe-probe
+# (a boot script, so CAP_NET_ADMIN was held — an ADB run cannot scan)
+#
+# Every address and network name this probe read is redacted to xx:..:xx and
+# <redacted>: they are somebody's radio and somebody's neighbours, and the file is
+# kept for the shape of the output (counts, modes, verdicts), not for the street it
+# was taken in. A live dump stays on the unit, under /data.
+
+=== identity ===
+Linux mdm9607 3.18.48 #1 PREEMPT Sat Sep 19 17:38:58 CST 2020 armv7l GNU/Linux
+Linux version 3.18.48 (make@ub14server) (gcc version 4.9.3 (GCC) ) #1 PREEMPT Sat Sep 19 17:38:58 CST 2020
+
+=== display (framebuffer) ===
+crw-rw----    1 root     root       29,   0 Dec  8 17:15 /dev/fb0
+fb_st7735s
+128,128
+16
+partial-read-at-offset: OK (bottom-half writes should work)
+
+=== wifi tooling ===
+iw: /usr/sbin/iw
+ifconfig: /sbin/ifconfig
+ip: /sbin/ip
+wpa_cli: MISSING
+wpa_supplicant: MISSING
+
+=== wifi interfaces ===
+phy#0
+	Interface wlan1
+		ifindex 18
+		wdev 0x2
+		addr xx:xx:xx:xx:xx:xx
+		type AP
+	Interface wlan0
+		ifindex 17
+		wdev 0x1
+		addr xx:xx:xx:xx:xx:xx
+		type AP
+Inter-| sta-|   Quality        |   Discarded packets               | Missed | WE
+ face | tus | link level noise |  nwid  crypt   frag  retry   misc | beacon | 22
+ wlan0: 0000    0     0     0        0      0      0      0      0        0
+ wlan1: 0000    0     0     0        0      0      0      0      0        0
+
+=== wifi scan (the capability Phase 0 depends on) ===
+scan: OK (31 BSS entries)
+-- first few --
+BSS xx:xx:xx:xx:xx:xx (on wlan1)
+	SSID: <redacted>
+BSS xx:xx:xx:xx:xx:xx (on wlan1)
+	SSID: <redacted>
+BSS xx:xx:xx:xx:xx:xx (on wlan1)
+	SSID: <redacted>
+BSS xx:xx:xx:xx:xx:xx (on wlan1)
+	SSID: <redacted>
+BSS xx:xx:xx:xx:xx:xx (on wlan1)
+	SSID: <redacted>
+BSS xx:xx:xx:xx:xx:xx (on wlan1)
+	SSID: <redacted>
+
+=== wifi interface modes ===
+	Supported interface modes:
+		 * IBSS
+		 * managed
+		 * AP
+		 * P2P-client
+		 * P2P-GO
+	software interface modes (can always be added):
+	valid interface combinations:
+		 * #{ managed } <= 3,
+		   total <= 3, #channels <= 2
+		 * #{ managed } <= 1, #{ IBSS } <= 1,
+		   total <= 2, #channels <= 1
+monitor: NOT SUPPORTED by this driver build (engine 22 / NaN is out)
+
+=== bluetooth hardware ===
+ls: /sys/class/bluetooth: No such file or directory
+no /dev/hci* node
+hcitool: MISSING
+btmgmt: MISSING
+bluetoothctl: MISSING
+hciconfig: MISSING
+-- kernel view --
+Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+  gre0:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+ wlan0:       0       0    0    0    0     0          0         0      690       9    0    1    0     0       0          0
+ip6gre0:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+  sit0:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+bridge0:       0       0    0    0    0     0          0         0       76       1    0    0    0     0       0          0
+rmnet0:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+gretap0:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+    lo:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+rmnet_data7:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+rmnet_data6:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+rmnet_data5:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+rmnet_data4:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+rmnet_data3:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+rmnet_data2:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+rmnet_data1:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+rmnet_data0:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+ip6tnl0:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+ wlan1:       0       0    0    0    0     0          0         0      578       7    0    0    0     0       0          0
+[    0.000000] Kernel command line: noinitrd rw console=ttyHSL0,115200,n8 androidboot.hardware=qcom ehci-hcd.park=3 msm_rtb.filter=0x37 lpm_levels.sleep_disabled=1 earlycon=msm_hsl_uart,0x78b3000 androidboot.serialno=<redacted> androidboot.authorized_kernel=true androidboot.baseband=msm androidboot.poweronreason=Hard_Reset androidboot.bat_presence=1 rootfstype=ubifs rootflags=bulk_read root=ubi0:rootfs ubi.mtd=16 fuse_flag=0
+[    0.354468] of_get_named_gpiod_flags: parsed 'wifi,qca_chip_en_gpio' property of node '/wifi_platdata[0]' - status (0)
+[    0.354502] [WLAN]wifi_power_setup_gpio: unable to conigure qca_chip_en gpio 1021 (-16)
+[    0.869101] sdhci: Secure Digital Host Controller Interface driver
+[    0.869115] sdhci: Copyright(c) Pierre Ossman
+[    0.869128] sdhci-pltfm: SDHCI platform and OF driver helper
+[    0.871243] sdhci_msm 7824900.sdhci: sdhci_msm_probe: ICE device is not enabled
+[    0.871273] of_get_named_gpiod_flags: can't parse 'cd-gpios' property of node '/soc/sdhci@7824900[0]'
+[    0.871294] sdhci_msm 7824900.sdhci: No vreg data found for vdd
+[    0.871575] sdhci_msm 7824900.sdhci: sdhci_msm_pm_qos_parse_irq: error -22 reading irq cpu
+[    0.871587] sdhci_msm 7824900.sdhci: sdhci_msm_pm_qos_parse: PM QoS voting for IRQ will be disabled
+[    0.871600] sdhci_msm 7824900.sdhci: sdhci_msm_pm_qos_parse: PM QoS voting for cpu group will be disabled
+[    0.879265] sdhci_msm 7824900.sdhci: sdhci_msm_probe: sdiowakeup_irq = 108
+[    0.879573] sdhci_msm 7824900.sdhci: No vmmc regulator found
+[    0.879587] sdhci_msm 7824900.sdhci: No vqmmc regulator found
+[    0.880670] mmc0: SDHCI controller on 7824900.sdhci [7824900.sdhci] using 32-bit ADMA in legacy mode
+[   22.284258] Host SW:4.0.11.205G, FW:0.0.0.9, HW:QCA93x7_REV1_1
+
+=== resources ===
+             total         used         free       shared      buffers
+Mem:        163736       131560        32176          268            0
+-/+ buffers:             131560        32176
+Swap:            0            0            0
+Filesystem                Size      Used Available Use% Mounted on
+ubi0:usrfs              214.7M      1.5M    213.3M   1% /data
+tmpfs                    78.7M    240.0K     78.4M   0% /var/volatile
+
+=== summary ===
+Paste this whole output back into the repo issue/PR that tracks Phase 0.

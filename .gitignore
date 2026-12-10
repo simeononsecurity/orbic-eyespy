@@ -1,0 +1,12 @@
+# build outputs
+build/
+*.o
+*.arm
+
+# python
+__pycache__/
+*.pyc
+venv/
+
+# editor / OS
+.DS_Store

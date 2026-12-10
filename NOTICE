@@ -1,0 +1,26 @@
+orbic-eyespy
+Copyright 2024-2026 the orbic-eyespy authors
+
+This product is licensed under the Apache License, Version 2.0.
+You may obtain a copy of the License at:
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Portions of this project are derived from eye-spy, which is also Apache-2.0
+(the same licence text as LICENSE, retained here in full):
+
+  - src/detect/es_detect.h            — ported unmodified
+  - src/detect/generated/
+        es_signatures_generated.h     — ported unmodified
+
+See docs/decisions.md (ADR-0002) for why these files are copied rather than
+rewritten.
+
+Attribution requirement: any redistribution, derivative work, or product that
+incorporates code from eye-spy or orbic-eyespy must retain this NOTICE file and
+include clear attribution to the upstream eye-spy project it derives from.
+
+Note on the wording above: this NOTICE names the projects and not the
+individual who wrote them, by direction of the copyright holder, who is the
+author of both. The obligation it records is unchanged — keep this file, keep
+the licence, say what the code came from.

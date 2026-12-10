@@ -1,0 +1,138 @@
+name: release
+
+# Tag-driven, like the firmware manager: `git tag -a v1.0.0 -m ...` then push the tag.
+# The release only publishes artifacts that this workflow built from the tagged tree —
+# never a binary from someone's laptop, which is why the version string is checked
+# against the tag before anything is uploaded.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to (re)release, e.g. v1.0.0
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: build + publish
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0   # full history so the notes can be generated from commits
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            g++-arm-linux-gnueabihf shellcheck python3
+
+      - name: Resolve the tag
+        id: tag
+        run: |
+          tag="${{ github.event.inputs.tag || github.ref_name }}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+
+      - name: make check
+        run: make check
+
+      - name: make arm
+        run: make arm
+
+      - name: Assert the binary is static ARMv7
+        run: |
+          file build/orbic-eyespy-arm
+          file build/orbic-eyespy-arm | grep -q 'ELF 32-bit LSB.*ARM'
+          file build/orbic-eyespy-arm | grep -q 'statically linked'
+
+      # Publish only an artifact that has been executed. qemu is the only way to run
+      # ARMv7 on an x86_64 runner, and a release is the wrong place to discover that
+      # the binary does not start.
+      - name: The ARMv7 artifact runs and reports the tag's version
+        run: |
+          sudo apt-get install -y --no-install-recommends qemu-user-static
+          QEMU=$(command -v qemu-arm-static || command -v qemu-arm)
+          "$QEMU" ./build/orbic-eyespy-arm --version | tee version.txt
+          grep -q "orbic-eyespy ${{ steps.tag.outputs.version }}" version.txt || {
+            echo "::error::the artifact does not report ${{ steps.tag.outputs.version }}";
+            exit 1;
+          }
+          "$QEMU" ./build/orbic-eyespy-arm --once --no-fb \
+            --replay test/fixtures/iw_scan_flock.txt | tee arm-smoke.txt
+          grep -q 'status  score=6  ALERT' arm-smoke.txt
+
+      # Two checks, because they answer different questions. This one is the source of
+      # truth: the tag must agree with `kVersion`, which is the single place the version
+      # is written down. The qemu step below proves the *artifact* carries it, which is
+      # the claim a user actually relies on.
+      - name: The daemon's version matches the tag
+        run: |
+          want="${{ steps.tag.outputs.version }}"
+          got=$(sed -n 's/.*kVersion = "\(.*\)";.*/\1/p' src/main.cpp)
+          echo "src/main.cpp says $got, tag says $want"
+          [ "$got" = "$want" ] || {
+            echo "::error::version mismatch: src/main.cpp kVersion=$got, tag=$want";
+            exit 1;
+          }
+
+      - name: Package
+        run: make dist
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="${{ steps.tag.outputs.tag }}"
+          name="$(basename "$(ls build/dist/*.tar.gz)")"
+          sum="$name.sha256"
+          {
+            echo "Surveillance detection on the Orbic RC400L, drawn on the **bottom half** of"
+            echo "the panel while RayHunter keeps the top. Static ARMv7 C++17 daemon, started"
+            echo "by rcS so it holds \`CAP_NET_ADMIN\` — an ADB shell never can (ADR-0007)."
+            echo
+            echo "**What it does:** active-scans with \`wlan1\` every cycle (29–41 APs measured on"
+            echo "unit \`unit-a\`), classifies every BSS against Eye Spy's tables, and paints a"
+            echo "severity band plus the detection, its address and decaying tallies. The text"
+            echo "never blinks — only the band does — so a MAC can be read off the glass during"
+            echo "the dark phase."
+            echo
+            echo "**Install** (no toolchain needed on the unit):"
+            echo
+            echo '```sh'
+            echo "sha256sum -c $sum"
+            echo "tar xzf $name"
+            echo "cd ${name%.tar.gz}"
+            echo "less INSTALL.md      # the exact adb commands, and why each one"
+            echo '```'
+            echo
+            echo "The tarball carries \`orbic-eyespy\` (the daemon), \`eyespy.initd\` (the rcS boot"
+            echo "hook), \`splash.raw\` (the boot screen), \`INSTALL.md\` and \`SHA256SUMS\`. The unit"
+            echo "has no compiler, which is the reason this artifact exists at all."
+            echo
+            echo "**Verified before publishing:** the host suite, the static-link check, and the"
+            echo "ARMv7 binary itself run against a fixture under qemu — it reports its version"
+            echo "and reaches \`score=6 ALERT\`. The boot screen in the README is rendered by the"
+            echo "same binary; regenerating it reproduces the capture from real glass byte for"
+            echo "byte (ADR-0010)."
+            echo
+            echo "Hardware evidence: \`docs/ondevice-unit-a.md\`. Decisions: \`docs/decisions.md\`."
+          } > release-notes.md
+
+          # Idempotent on purpose: re-running this workflow for a tag that already has a
+          # release updates it and replaces the assets, instead of failing halfway and
+          # leaving a release with yesterday's binary.
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" --notes-file release-notes.md
+            gh release upload "$tag" build/dist/*.tar.gz "build/dist/$sum" --clobber
+          else
+            gh release create "$tag" --title "$tag" --notes-file release-notes.md \
+              --verify-tag build/dist/*.tar.gz "build/dist/$sum"
+          fi
+          echo "released: $(gh release view "$tag" --json url -q .url)"

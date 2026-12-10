@@ -1,0 +1,106 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2024-2026 the orbic-eyespy authors
+#
+# /etc/init.d/eyespy — start the orbic-eyespy daemon on the RC400L.
+#
+# Two things are load-bearing here:
+#
+# 1. It must be run by rcS, through /etc/rcS.d/S99eyespy. rcS only executes
+#    S??* symlinks, so an /etc/init.d file on its own never runs at boot.
+# 2. It must be started by init. Init's capability set is 0x3fffffffff; an ADB
+#    shell — even through the SUID rootshell as uid 0 — gets CapEff 0xc0
+#    (SETUID|SETGID only), which means every `iw` and `ip link` returns EPERM.
+#    The same binary scans fine from here and fails there. That is the whole
+#    reason this file exists instead of a line in a shell profile.
+
+set -eu
+
+DIR=/data/eyespy
+NAME=eyespy
+BIN=$DIR/orbic-eyespy
+PID=$DIR/$NAME.pid
+LOG=$DIR/$NAME.log
+
+is_running() {
+    [ -f "$PID" ] || return 1
+    pid=$(cat "$PID" 2>/dev/null || echo 0)
+    case "$pid" in
+        ''|*[!0-9]*) return 1 ;;
+    esac
+    # Liveness is answered from /proc, not from `kill -0`. `kill -0` answers a
+    # different question — "may I signal this pid?" — and from the ADB shell
+    # (uid 2000) the answer for a healthy root daemon is EPERM, so `status` said
+    # "not running" about pid 524 while it was scanning, and `start` would have
+    # launched a second copy alongside it. Measured on unit-a:
+    #   $ kill -0 524   -> Operation not permitted   (uid 2000)
+    #   $ cat /proc/524/cmdline -> /data/eyespy/orbic-eyespy   (readable)
+    [ -d "/proc/$pid" ] || return 1
+    # /data survives a reboot; pids do not, and they get reused. Without this the
+    # pid file written before the last reboot can make the hook skip its own start
+    # because some unrelated process now owns that number. Measured on unit-a:
+    # the daemon silently did not come back after a reboot for exactly this reason.
+    [ -r "/proc/$pid/cmdline" ] || return 0  # alive, cmdline hidden: trust the pid
+    cmd=$(tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null || true)
+    case "$cmd" in
+        *orbic-eyespy*) return 0 ;;
+    esac
+    return 1
+}
+
+start() {
+    if [ ! -x "$BIN" ]; then
+        echo "$NAME: $BIN is missing or not executable" >&2
+        return 1
+    fi
+    mkdir -p "$DIR"
+    if is_running; then
+        echo "$NAME: already running (pid $(cat "$PID"))"
+        return 0
+    fi
+    rm -f "$PID"  # stale: either a reused pid or a crash
+    # </dev/null matters: a daemon inheriting a closed fd 0 can have socket()
+    # return 0, and a naive `if (fd < 0)` then lets a fake-failure path run.
+    # DagShell documents this exact bug. An absolute path for $BIN because rcS
+    # runs with a working directory this script should not depend on.
+    "$BIN" </dev/null >>"$LOG" 2>&1 &
+    echo $! >"$PID"
+    echo "$NAME: started (pid $!)"
+}
+
+stop() {
+    if is_running; then
+        pid=$(cat "$PID")
+        # Not `|| true`: from an unprivileged shell the kill fails and saying
+        # "stopped" anyway is how you end up with two daemons and no explanation.
+        if ! kill "$pid" 2>/dev/null; then
+            echo "$NAME: cannot signal pid $pid (needs root)" >&2
+            return 1
+        fi
+        echo "$NAME: stopped"
+    fi
+    rm -f "$PID"
+}
+
+status() {
+    if is_running; then
+        echo "$NAME: running (pid $(cat "$PID"))"
+    else
+        echo "$NAME: not running"
+    fi
+    if [ -f "$LOG" ]; then
+        echo "--- tail $LOG ---"
+        tail -n 5 "$LOG" 2>/dev/null || true
+    fi
+}
+
+case "${1:-start}" in
+    start) start ;;
+    stop) stop ;;
+    restart) stop; sleep 1; start ;;
+    status) status ;;
+    *)
+        echo "usage: $0 {start|stop|restart|status}" >&2
+        exit 2
+        ;;
+esac

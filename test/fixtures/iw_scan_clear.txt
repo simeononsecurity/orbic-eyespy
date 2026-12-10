@@ -1,0 +1,39 @@
+# Synthetic `iw dev wlan1 scan` dump with nothing of interest on the air.
+#
+# Nothing in this file came off a radio. The addresses are documentation addresses
+# in the sense of RFC 7042 2.1.2 -- 02:00:5e:00:53:xx, locally administered and
+# reserved for examples, so they cannot be hardware in anyone's street -- and the
+# network names are invented. A fixture is a statement about the parser, not a
+# recording of where the author was standing; AGENTS.md rule 9 is this paragraph.
+#
+# This is the CLEAR half of the pair: three ordinary access points, no vendor in
+# CAM_OUI, no camera keyword in an SSID, and no firmware-default address. It backs
+# both the CLEAR frame in the README animation and the assertion that the ordinary
+# records in iw_scan_flock.txt stay silent -- `--replay` on this file must never
+# light the panel up.
+#
+#   ./build/orbic-eyespy --once --no-fb --replay test/fixtures/iw_scan_clear.txt
+
+BSS 02:00:5e:00:53:0a(on wlan1)
+	last seen: 1042.117s [boottime]
+	TSF: 884401234567 usec
+	freq: 2412
+	signal: -71.00 dBm
+	SSID: demo-net-alpha
+	DS Parameter set: channel 1
+
+BSS 02:00:5e:00:53:0b(on wlan1)
+	last seen: 1042.130s [boottime]
+	TSF: 884401310000 usec
+	freq: 2437
+	signal: -83.25 dBm
+	SSID: demo-printer-9b
+	DS Parameter set: channel 6
+
+BSS 02:00:5e:00:53:0c(on wlan1)
+	last seen: 1042.141s [boottime]
+	TSF: 884401322000 usec
+	freq: 2462
+	signal: -67.50 dBm
+	SSID: demo-net-gamma
+	DS Parameter set: channel 11
