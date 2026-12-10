@@ -89,7 +89,7 @@ wait_for_boot() {
 
 # A running daemon that cannot scan looks exactly like a working one in `ps`, and
 # this project shipped a "running" report from a boot where every scan failed. rcS
-# starts us before wlan1 is up, so the first ~30 s fail on every boot; wait for a
+# starts us before wlan1 is up, so the first ~15 s fail on every boot; wait for a
 # status line with at least one AP before claiming the install works. The device
 # echoes `yes` rather than relying on a grep exit code, because a shell that is only
 # half alive during the reboot also returns 0 to adb.
@@ -204,7 +204,7 @@ do_install() {
     # a previous boot would make the check below pass on a boot where nothing worked.
     root "rm -f $DIR/eyespy.log $DIR/eyespy.pid" >/dev/null
 
-    say "rebooting (plain reboot; this busybox ignores -f)"
+    say "rebooting (plain reboot; reboot -f is EPERM from a uid-0 shell)"
     root 'reboot' || true
     sleep 3
     wait_for_boot || die "adb did not come back with a fresh boot"
@@ -223,7 +223,13 @@ do_run() {
     if ! adb_ shell "test -x $BIN" 2>/dev/null; then
         say "binary not installed; installing"
         root "mkdir -p $DIR" >/dev/null
-        adb_ push "$LOCAL_BIN" "$BIN" >/dev/null
+        # The same two-step copy as --install: `adb push` leaves the file owned by uid
+        # 2000, so a direct `chmod 755` here would be EPERM (no CAP_FOWNER) and abort
+        # this path under `set -e` — on exactly the fresh unit it exists for.
+        adb_ push "$LOCAL_BIN" "$DIR/eyespy.stage" >/dev/null
+        root "cp $DIR/eyespy.stage $BIN" >/dev/null
+        root "rm -f $DIR/eyespy.stage" >/dev/null
+        root "chown root:root $BIN" >/dev/null
         root "chmod 755 $BIN" >/dev/null
         adb_ push "$INITD" /tmp/eyespy.initd >/dev/null
         root "cp /tmp/eyespy.initd /etc/init.d/eyespy" >/dev/null
