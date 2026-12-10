@@ -46,12 +46,18 @@ reason this is installed as a boot hook rather than started by hand (ADR-0007).
 
 ## What the tarball does not carry
 
-`make dist` is reproducible: build it twice from the same commit and the archive is
-byte-identical, so the SHA-256 published next to a release is worth checking. Two things
-that normally ride along in a tar header are deliberately absent — the account name of
-whoever ran the build (`--uid 0 --gid 0 --uname root --gname root`) and the build clock
-(every member is stamped `2020-01-01 00:00 UTC`, and `gzip -n` drops the gzip timestamp).
-A tarball built on a laptop therefore says nothing about whose laptop it was.
+`make dist` carries nothing that identifies the machine that ran it, and rebuilding with
+the same toolchain reproduces the archive byte for byte — two builds of one commit on the
+release runner hash identically. Two things that normally ride along in a tar header are
+deliberately absent — the account name of whoever ran the build
+(`--uid 0 --gid 0 --uname root --gname root`) and the build clock (every member is stamped
+`2020-01-01 00:00 UTC`, and `gzip -n` drops the gzip timestamp). A tarball built on a
+laptop therefore says nothing about whose laptop it was.
+
+Different toolchains do produce different bytes, as they must: the same commit built
+against macOS's ARM cross-compiler and against the runner's `g++-arm-linux-gnueabihf`
+gives two different binaries. So the `.tar.gz.sha256` beside the download is the one that
+identifies the published asset, and the `SHA256SUMS` inside verifies the unpacked files.
 
 ## Verifying it came up
 
