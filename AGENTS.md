@@ -35,7 +35,7 @@ no `hci0` has been proven on this firmware.
 | `assets/` | `splash.png` — the boot screen, staged at install; not compiled in |
 | `tools/arm-cross/` | ARMv7 cross toolchain image (`make cross-image`) |
 | `.github/workflows/` | `ci.yml` (test · lint · demos reproducible) + `release.yml` (tag → artifacts) |
-| `docs/` | `architecture.md`, `decisions.md` (ADR-0001…0012), `ondevice-unit-a.md` (evidence), `install-release.md`, `img/` |
+| `docs/` | `architecture.md`, `decisions.md` (ADR-0001…0013), `ondevice-unit-a.md` (evidence), `install-release.md`, `img/` |
 
 ## Commands
 
@@ -172,7 +172,13 @@ All measured on `unit-a` (RC400L, kernel 3.18.48, `mdm9607`) on 2026-12-08.
   (31 and 23 BSS entries observed). `scripts/oe_at.py` drives the AT one.
 - **rcS only runs `S??*` symlinks.** `/etc/init.d/foo` alone never executes; you
   need `/etc/rcS.d/S99foo -> ../init.d/foo`. This cost a reboot to discover.
-- **`reboot -f` does nothing on this busybox; plain `reboot` reboots.**
+- **From a shell, plain `reboot` is the form that reboots; `reboot -f` is refused.** The
+  forced form goes at `reboot(2)`, which needs `CAP_SYS_BOOT`, and `rootshell`'s `0xc0`
+  has not got it — so `-f` *looks* like it does nothing whenever the `EPERM` is swallowed
+  by `|| true`. It is refused, not ignored. Sent from a context that does hold init's set
+  (`rcS`, `AT+SYSCMD`) it works, and there it is the immediate form: it tears the USB
+  gadget down mid-command, which is why `orbic-firmware-manager` force-reboots over AT and
+  plain-reboots from a shell.
 - **`/tmp` is wiped on boot and `/data/local/tmp` does not exist.** Stage anything
   that must survive a restart under `/data`.
 - **`adb push` writes files as uid 2000 and uid 0 cannot `chmod` them** — `CapEff`

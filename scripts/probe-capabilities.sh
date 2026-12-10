@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2024-2026 the orbic-eyespy authors
 #
-# probe-capabilities.sh — READ-ONLY capability probe for the RC400L.
+# probe-capabilities.sh — capability probe for the RC400L.
 #
 # Answers the three questions that decide what orbic-eyespy can do on a given
 # unit, before any code is committed to a capability:
@@ -10,9 +10,15 @@
 #   2. Does `iw` active-scan work, and does the radio allow monitor mode?
 #   3. Is there any Bluetooth hardware at all (hci0 / firmware / hcitool)?
 #
-# Runs ON the device. From the host:  ./probe-capabilities.sh --adb
-# It changes nothing durable: the monitor interface it creates is deleted again,
-# and nothing is written outside /tmp.
+# The probe body — what runs on the device with no argument, which is also what
+# `--adb` escalates into — only reads: it creates no interface, and writes nothing
+# outside /tmp.
+#
+# The two host-driven modes are the exception, and each prints what it does:
+#   --boot   installs this file as /etc/init.d/oe-probe plus the rcS link, sets the
+#            Kajeet ADB mode files so ADB comes back, reboots, and the hook deletes
+#            itself once the probe has written /data/oe_probe.log
+#   --fetch  prints /data/oe_probe.log and removes the hook; the log stays
 
 set -eu
 
@@ -98,7 +104,7 @@ if [ "${1:-}" = "--boot" ]; then
     adb_ shell "rootshell -c 'echo 1 > /usrdata/mode'"
     echo "probe: installed /etc/init.d/oe-probe + rcS.d/S99oe-probe; rebooting" >&2
     echo "probe: when adb is back, run: ./probe-capabilities.sh --fetch" >&2
-    # This busybox rejects `reboot -f`; plain `reboot` is the form that works here.
+    # `reboot -f` is EPERM from a uid-0 shell (no CAP_SYS_BOOT); plain `reboot` works.
     adb_ shell "rootshell -c 'reboot'" >/dev/null 2>&1 || true
     exit 0
 fi

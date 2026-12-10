@@ -248,9 +248,10 @@ orbic-eyespy-<version>-armv7.tar.gz   # binary + boot hook + splash + INSTALL.md
 
 `--install` stages the binary at `/data/eyespy/orbic-eyespy`, installs `/etc/init.d/eyespy`
 **and** the `/etc/rcS.d/S99eyespy` symlink that actually makes rcS run it, then reboots with
-plain `reboot` (this busybox ignores `-f`). ADB is used only for file transfer and log
-reading; anything touching the radio or the reboot goes through rcS or `AT+SYSCMD`
-([ADR-0007](docs/decisions.md)).
+plain `reboot` — `reboot -f` is `EPERM` from a uid-0 shell, because the forced form needs
+`CAP_SYS_BOOT` and `rootshell`'s `0xc0` does not have it. ADB is used only for file
+transfer and log reading; anything touching the radio or the reboot goes through rcS or
+`AT+SYSCMD` ([ADR-0007](docs/decisions.md)).
 
 `--install` does not report success until **a real scan has landed**: rcS starts the daemon
 before `wlan1` is up, so the first ~15 s of every boot fail, and a daemon that is up but
@@ -298,8 +299,8 @@ Three modes, because the answer needs capabilities that a plain ADB shell does n
 
 ```sh
 ./scripts/probe-capabilities.sh --adb    # read-only; what ADB can see
-./scripts/probe-capabilities.sh --boot   # installs an rcS one-shot, reboots
-./scripts/probe-capabilities.sh --fetch  # prints /data/oe_probe.log, cleans up
+./scripts/probe-capabilities.sh --boot   # installs an rcS one-shot, makes ADB persist, reboots
+./scripts/probe-capabilities.sh --fetch  # prints /data/oe_probe.log, removes the hook
 ```
 
 `--boot` is the one that matters: it runs the probe from `/etc/rcS.d`, where the process
@@ -308,10 +309,11 @@ alone will always report `EPERM` for every radio operation — a property of the
 not of the unit. Recorded output: [`docs/probe-unit-a.txt`](docs/probe-unit-a.txt).
 
 For a privileged one-shot without a reboot, [`scripts/oe_at.py`](scripts/oe_at.py) sends a
-shell command through the modem's `AT+SYSCMD` channel (needs `pyusb` + `libusb`):
+shell command through the modem's `AT+SYSCMD` channel (needs `pyusb` + `libusb`). The one
+command `oe_deploy.sh --run` sends is the deployed init script:
 
 ```sh
-../orbic-firmware-manager/venv/bin/python scripts/oe_at.py 'sh /data/oe-probe.sh --run > /data/oe_probe.log 2>&1'
+../orbic-firmware-manager/venv/bin/python scripts/oe_at.py '/etc/init.d/eyespy restart'
 ```
 
 ## Layout
@@ -326,7 +328,7 @@ shell command through the modem's `AT+SYSCMD` channel (needs `pyusb` + `libusb`)
 | `src/ui/history.h` | the ring of remembered devices: dwell, ranking, forgetting |
 | `src/ui/trend.h` | `CLOSER` / `FARTHER` / `STEADY` from a 6-sample signal ring |
 | `src/main.cpp` | scan → classify → score → history → draw (plus `--replay`, `--history`, `--fake-clock`, `--frames`, `--fb-test`, `--version`) |
-| `scripts/probe-capabilities.sh` | read-only capability probe (`--adb` / `--boot` / `--fetch`) |
+| `scripts/probe-capabilities.sh` | capability probe — the probe body only reads; `--boot` stages an rcS one-shot, makes ADB persist and reboots (`--adb` / `--boot` / `--fetch`) |
 | `scripts/oe_deploy.sh` | build → install boot hook → reboot → status → panel capture |
 | `scripts/eyespy.initd` | `/etc/init.d/eyespy`, started by rcS |
 | `scripts/fb_show.py` | decode a `/dev/fb0` slice into a PNG + colour counts (stdlib only) |
@@ -357,7 +359,7 @@ camera can be reviewed after the fact instead of only while it is on the glass.
 This repository's history starts at **v1.2.0**: the trees before it were exploration, and a
 detector should ship exactly the code that runs on the unit, so the history was restarted
 rather than rewritten. The reasoning those commits carried lives in
-[`docs/decisions.md`](docs/decisions.md) (ADR-0001…0012) and
+[`docs/decisions.md`](docs/decisions.md) (ADR-0001…0013) and
 [`docs/ondevice-unit-a.md`](docs/ondevice-unit-a.md), where it can be checked against
 the code instead of trusted as commit prose.
 

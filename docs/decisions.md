@@ -213,9 +213,13 @@ session is used only for file transfer, log reading and driving those two paths.
 `/etc/rcS.d/S99eyespy` symlink that makes rcS run it — a bare `/etc/init.d` file
 silently never executes, which cost a reboot to discover. Phase 0's radio is
 confirmed real (scan from a boot script returned 31 BSS entries; from `AT+SYSCMD`,
-23). Two more traps for the install path: this busybox rejects `reboot -f` (plain
-`reboot` works), and `/tmp` is wiped on boot while `/data/local/tmp` does not
-exist at all, so anything staged for a reboot goes under `/data`.
+23). Two more traps for the install path: `reboot -f` is `EPERM` from a uid-0 ADB
+shell — the forced form needs `CAP_SYS_BOOT`, which `0xc0` lacks, so it is
+refused rather than silently ignored — so plain `reboot` is the form the install
+path uses. (From the AT channel the same `reboot -f` *does* work and drops the
+gadget at once; that is `orbic-firmware-manager`'s form, not ours.) And `/tmp`
+is wiped on boot while `/data/local/tmp` does not exist at all, so anything
+staged for a reboot goes under `/data`.
 
 
 

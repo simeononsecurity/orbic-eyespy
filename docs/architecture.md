@@ -174,7 +174,8 @@ even escalated through the SUID `rootshell` to uid 0 — carries
 2. `/etc/init.d/eyespy` — `root:root`, `chmod 755`.
 3. `/etc/rcS.d/S99eyespy -> ../init.d/eyespy` — **required**: `rcS` only runs
    `S??*` symlinks, so an `/etc/init.d` file on its own never executes.
-4. Restart with plain `reboot`; this busybox ignores `reboot -f`.
+4. Restart with plain `reboot`. `reboot -f` is refused here rather than ignored: the
+   forced form needs `CAP_SYS_BOOT`, which a uid-0 ADB shell (`0xc0`) does not hold.
 
 The init script is also the liveness oracle, and it answers that question from
 `/proc`, not from `kill -0`. `kill -0` asks "may I signal this pid?", which from the
@@ -217,14 +218,16 @@ and this project has been fooled by the gap:
 `docs/img/` is generated, never authored or photographed:
 
 ```sh
-make demo    # -> panel-demo.gif (4 frames) + the three stills
+make demo    # -> panel-demo.gif (6 frames) + the five stills
 ```
 
-Sequence: `img2rgb565.py` converts `assets/splash.png`; the daemon runs three times
-(`--virtual-panel`, once per state) against `test/fixtures/iw_scan_clear.txt` and
-`iw_scan_flock.txt`; `make_panel_gif.py` packs the four dumped frames into GIF89a
-(hand-written LZW, `--selftest` in `make check`); `fb_show.py` writes the stills. CI
-re-runs it and fails on any diff, so a renderer change cannot leave the docs behind.
+Sequence: `img2rgb565.py` converts `assets/splash.png`; the daemon runs four times
+(`--virtual-panel`): once for the boot screen, once per scan state, and a twelve-frame
+run whose replay loses a device — the dwell and memory stills are its frames 8 and 11;
+`make_panel_gif.py` packs six dumped frames into GIF89a (hand-written LZW, `--selftest`
+in `make check`) and writes `frames.sha256`, the fingerprint CI gates on; `fb_show.py`
+writes the stills. CI re-runs it and fails on any diff, so a renderer change cannot
+leave the docs behind.
 
 `make dist` builds the same tree the release workflow publishes:
 `orbic-eyespy` (static ARMv7), `eyespy.initd`, `splash.raw`, `INSTALL.md`, and
